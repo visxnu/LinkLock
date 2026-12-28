@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LinkLock: check a link before you open it</title>
+<meta name="description" content="Paste a link to see who really owns it and what looks suspicious.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14275e;--blue:#2447b2;--tint:#dfe7f8;--paper:#fff;--danger:#b3202c;--caution:#8a5200;--clear:#1b6a45;--mark:var(--blue)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:1.125rem/1.55 "Atkinson Hyperlegible",Verdana,sans-serif;
+ background:var(--tint) repeating-linear-gradient(125deg,transparent 0 7px,rgba(36,71,178,.17) 7px 9px)}
+main{max-width:60rem;margin:0 auto;background:var(--paper);min-height:100vh;padding:2.5rem clamp(1.25rem,6vw,4.5rem) 4rem}
+header{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header b{font-size:1.25rem}
+a{color:var(--blue);text-underline-offset:.2em}
+h1{font-size:clamp(2rem,5.5vw,3.25rem);line-height:1.1;letter-spacing:-.02em;margin:3.5rem 0 .75rem;max-width:17ch;text-wrap:balance}
+p{margin:0;max-width:62ch}
+form{margin-top:2rem}
+label{display:block;font-weight:700;margin-bottom:.4rem}
+.row{display:flex;gap:.6rem}
+input{flex:1;min-width:0;font:inherit;color:inherit;padding:.8rem .9rem;border:2px solid var(--ink);border-radius:4px;background:#fff}
+button{font:inherit;cursor:pointer}
+.row button{font-weight:700;color:#fff;background:var(--blue);border:0;border-radius:4px;padding:.8rem 1.5rem;white-space:nowrap}
+.row button:hover{background:var(--ink)}
+button:disabled{opacity:.6;cursor:progress}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.try{margin-top:.8rem;font-size:1rem}
+.try button{background:none;border:0;padding:.25rem 0;margin-right:1rem;color:var(--blue);text-decoration:underline;text-underline-offset:.2em}
+#status{margin-top:1.5rem;min-height:1.6em}
+#status.error{color:var(--danger);font-weight:700}
+#result{margin-top:1.5rem}
+#result.danger{--mark:var(--danger)}#result.caution{--mark:var(--caution)}#result.clear{--mark:var(--clear)}
+.link{font-size:clamp(1.5rem,4.6vw,2.6rem);line-height:1.35;overflow-wrap:anywhere;color:#5a678f;max-width:none}
+.link strong{color:#fff;background:var(--mark);padding:.02em .18em;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.owner{margin-top:.6rem}
+h2{font-size:1.75rem;line-height:1.2;color:var(--mark);margin:2.25rem 0 .4rem}
+ul{list-style:none;margin:1.5rem 0 0;padding:0}
+li{padding:.9rem 0;border-top:1px solid #c5d0ea;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:.2rem 2rem}
+.note{margin-top:1.5rem;font-size:1rem;color:#45527c}
+footer{margin-top:4rem;font-size:1rem;color:#45527c}
+@media(max-width:600px){.row{flex-direction:column}li{grid-template-columns:1fr}h1{margin-top:2.25rem}}
+</style>
+</head>
+<body>
+<main>
+ <header><b>LinkLock</b><a href="https://github.com/visxnu/LinkLock">View the code</a></header>
+ <h1>Check a link before you open it</h1>
+ <p>See who really owns the link and what looks suspicious about it.</p>
+ <form id="form" novalidate>
+  <label for="url">Link to check</label>
+  <div class="row">
+   <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="2048" placeholder="https://">
+   <button id="go">Check link</button>
+  </div>
+  <p class="try">Or try one:
+   <button type="button" data-url="https://paypal-account-verify.example/signin">a fake PayPal link</button>
+   <button type="button" data-url="https://en.wikipedia.org/wiki/Phishing">a Wikipedia page</button></p>
+ </form>
+ <p id="status" role="status"></p>
+ <section id="result" hidden>
+  <p class="link"><span id="before"></span><strong id="site"></strong><span id="after"></span></p>
+  <p class="owner">The highlighted part is the site you would visit.</p>
+  <h2 id="title" tabindex="-1"></h2>
+  <p id="advice"></p>
+  <ul id="signs"></ul>
+  <p class="note" id="model"></p>
+ </section>
+ <footer><p>LinkLock is a portfolio project. It can miss new scams, so never enter a password only because a link passed this check. Links you check are opened by our server to read the page.</p></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const TEXT={
+ danger:["Don't open this link","It has strong signs of a scam. If you know the company, type its address yourself."],
+ caution:["Be careful with this link","Something here is unusual. Check with the sender before you type any details."],
+ clear:["No warning signs found","That does not prove it is safe. Check that the highlighted name is the one you expect."]};
+let slow;
+async function check(url){
+ $("result").hidden=true;$("status").className="";$("status").textContent="Checking the link…";$("go").disabled=true;
+ clearTimeout(slow);slow=setTimeout(()=>{$("status").textContent="Still checking. The first check can take a minute or more while the server wakes up."},6000);
+ try{
+  const r=await fetch("/check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+  const d=await r.json().catch(()=>({error:"The server did not answer. Wait a minute, then check the link again."}));
+  if(!r.ok||d.error)throw new Error(d.error||"The link could not be checked. Try again.");
+  show(d);
+ }catch(e){
+  $("status").className="error";
+  $("status").textContent=e instanceof TypeError?"The server can't be reached. Check your connection, then try again.":e.message;
+ }finally{clearTimeout(slow);$("go").disabled=false}
+}
+function show(d){
+ for(const k of["before","site","after"])$(k).textContent=d.parts[k];
+ $("result").className=d.verdict;
+ [$("title").textContent,$("advice").textContent]=TEXT[d.verdict];
+ $("signs").replaceChildren(...d.signs.map(s=>{
+  const li=document.createElement("li"),b=document.createElement("b"),t=document.createElement("span");
+  b.textContent=s.title;t.textContent=s.detail;li.append(b,t);return li}));
+ $("model").textContent=`The machine learning model alone gives this link a ${d.model_score}% phishing score. It relies mostly on https, so the checks above matter more.`;
+ $("status").textContent="";$("result").hidden=false;$("title").focus({preventScroll:true});
+}
+$("form").addEventListener("submit",e=>{e.preventDefault();check($("url").value)});
+document.querySelectorAll("[data-url]").forEach(b=>b.addEventListener("click",()=>{$("url").value=b.dataset.url;check(b.dataset.url)}));
+</script>
+</body>
+</html>

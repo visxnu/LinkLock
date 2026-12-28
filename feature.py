@@ -12,6 +12,8 @@ import time
 from dateutil.parser import parse as date_parse
 from urllib.parse import urlparse
 
+from safe_fetch import safe_get
+
 class feature_extraction:
     features = []
     def __init__(self,url):
@@ -24,7 +26,7 @@ class feature_extraction:
         self.soup = ""
 
         try:
-            self.response = requests.get(url)
+            self.response = safe_get(url)
             self.soup = BeautifulSoup(response.text, 'html.parser')
         except:
             pass
