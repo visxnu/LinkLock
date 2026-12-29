@@ -51,7 +51,7 @@ Open `http://127.0.0.1:10000/`
 ## 📊 Machine Learning Model
 The model reads only the text of a link. It never opens the link, and it ignores `https` and `www`, because many scam sites use https too.
 
-It was trained on about 390,000 real links and tested on links from sites it had never seen:
+It was trained on about 330,000 real links, with about 60,000 more used to set the threshold. It was then tested on links from sites it had never seen:
 
 | Test links | Number | Result |
 |---|---|---|
