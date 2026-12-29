@@ -68,7 +68,7 @@ footer{margin-top:4rem;font-size:1rem;color:#45527c}
   <ul id="signs"></ul>
   <p class="note" id="model"></p>
  </section>
- <footer><p>LinkLock is a portfolio project. It can miss new scams, so never enter a password only because a link passed this check. Links you check are opened by our server to read the page.</p></footer>
+ <footer><p>LinkLock is a portfolio project. It can miss new scams, so never enter a password only because a link passed this check. Your link is read as text and is never opened.</p></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -97,7 +97,9 @@ function show(d){
  $("signs").replaceChildren(...d.signs.map(s=>{
   const li=document.createElement("li"),b=document.createElement("b"),t=document.createElement("span");
   b.textContent=s.title;t.textContent=s.detail;li.append(b,t);return li}));
- $("model").textContent=`The machine learning model alone gives this link a ${d.model_score}% phishing score. It relies mostly on https, so the checks above matter more.`;
+ $("model").textContent=d.model_flagged
+  ?"The machine learning model also flagged it, because it is written like known scam links."
+  :"The machine learning model did not flag it. The model misses some scams.";
  $("status").textContent="";$("result").hidden=false;$("title").focus({preventScroll:true});
 }
 $("form").addEventListener("submit",e=>{e.preventDefault();check($("url").value)});

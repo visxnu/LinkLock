@@ -12,6 +12,7 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   })
   .then((response) => response.json())
   .then((data) => {
+      if (data.error) throw new Error(data.error);
       if (data.is_phishing) {
           statusElement.innerHTML = `<span style="color: #e74c3c;"> Warning:This Site is ${data.phishing_probability}%</b> likely phishing site!</span>`;
       } else {

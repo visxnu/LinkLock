@@ -1,13 +1,6 @@
 Flask
 flask-cors
-scikit-learn==1.6.1
-pandas
-numpy
 gunicorn
-werkzeug
-joblib
-requests
-beautifulsoup4
-python-whois
-google
-python-dateutil
+numpy
+scikit-learn==1.6.1
+scipy

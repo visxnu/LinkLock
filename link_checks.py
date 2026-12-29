@@ -18,6 +18,18 @@ SHORTENERS = {
 }
 ACCOUNT_WORDS = {"login", "signin", "verify", "secure", "account", "update", "confirm", "password"}
 SECOND_LEVEL = {"co", "com", "net", "org", "gov", "ac", "edu"}
+# Well-known sites that people check often. The model is not used for them,
+# because it only knows the look of a link, not who runs a site.
+WELL_KNOWN_SITES = {
+    "paypal.com", "google.com", "google.ae", "youtube.com", "microsoft.com", "live.com", "office.com",
+    "apple.com", "icloud.com", "amazon.com", "amazon.ae", "amazon.co.uk", "amazon.in", "netflix.com",
+    "facebook.com", "instagram.com", "whatsapp.com", "linkedin.com", "github.com", "wikipedia.org",
+    "indeed.com", "bayt.com", "naukrigulf.com", "gulftalent.com", "noon.com", "dubizzle.com",
+    "emiratesnbd.com", "adcb.com", "bankfab.com", "mashreq.com", "mashreqbank.com", "dib.ae",
+    "etisalat.ae", "du.ae", "aramex.com", "dhl.com", "emirates.com", "emiratespost.ae", "u.ae",
+}
+# On these, anyone can publish a page, so the model still checks them.
+OPEN_HOSTS = {"docs.google.com", "sites.google.com", "drive.google.com", "forms.office.com", "script.google.com"}
 LOOKALIKE = str.maketrans("01345", "oleas")
 
 
@@ -59,6 +71,11 @@ def site_name(host):
     labels = host.rstrip(".").split(".")
     keep = 3 if len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in SECOND_LEVEL else 2
     return ".".join(labels[-keep:])
+
+
+def is_well_known(link):
+    host = (urlparse(link).hostname or "").lower().rstrip(".")
+    return host not in OPEN_HOSTS and (site_name(host) in WELL_KNOWN_SITES or host.endswith(".gov.ae"))
 
 
 def split_link(link):

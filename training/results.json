@@ -1,0 +1,26 @@
+{
+  "jpcert_2026": {
+    "kind": "scam",
+    "links": 16177,
+    "flagged": 13254,
+    "flagged_percent": 81.9
+  },
+  "openphish_dec_2026": {
+    "kind": "scam",
+    "links": 125,
+    "flagged": 83,
+    "flagged_percent": 66.4
+  },
+  "recent_normal": {
+    "kind": "normal",
+    "links": 6409,
+    "flagged": 155,
+    "flagged_percent": 2.4
+  },
+  "normal_homepages": {
+    "kind": "normal",
+    "links": 26255,
+    "flagged": 471,
+    "flagged_percent": 1.8
+  }
+}

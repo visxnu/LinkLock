@@ -1,20 +1,11 @@
 import pytest
 
 import app as linklock
-import safe_fetch
-from link_checks import find_signs, parse_link, site_name, split_link, verdict
+from link_checks import find_signs, is_well_known, parse_link, site_name, split_link, verdict
 
 
 @pytest.fixture
-def client(monkeypatch):
-    class Fake:
-        def __init__(self, url):
-            self.https = url.startswith("https")
-
-        def getFeaturesList(self):
-            return [1] * 7 + [1 if self.https else -1] + [1] * 22
-
-    monkeypatch.setattr(linklock, "feature_extraction", Fake)
+def client():
     return linklock.app.test_client()
 
 
@@ -74,21 +65,30 @@ def test_page_health_and_old_api(client):
     assert client.get("/health").status_code == 200
     r = client.post("/predict", json={"url": "https://example.com"}).json
     assert set(r) == {"url", "is_phishing", "phishing_probability", "safe_probability"}
+    assert r["is_phishing"] is False
+    assert client.post("/predict", json={}).status_code == 400
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1", "10.0.0.5", "169.254.169.254", "localhost", "::1"])
-def test_private_addresses_are_never_opened(host, monkeypatch):
-    monkeypatch.setattr(safe_fetch.requests, "get", lambda *a, **k: pytest.fail("opened a private address"))
-    with pytest.raises(ValueError):
-        safe_fetch.safe_get(f"http://[{host}]/" if ":" in host else f"http://{host}/")
+@pytest.mark.parametrize("a,b", [
+    ("http://some-shop.example/a", "https://some-shop.example/a"),
+    ("https://www.some-shop.example", "https://some-shop.example/"),
+])
+def test_model_ignores_https_and_www(a, b):
+    first, second = linklock.model.scores([a, b])
+    assert first == pytest.approx(second)
 
 
-def test_redirect_to_private_address_is_blocked(monkeypatch):
-    class Redirect:
-        is_redirect = True
-        headers = {"location": "http://127.0.0.1/admin"}
-        def close(self): pass
-    monkeypatch.setattr(safe_fetch, "is_public_host", lambda h: h == "ok.test")
-    monkeypatch.setattr(safe_fetch.requests, "get", lambda *a, **k: Redirect())
-    with pytest.raises(ValueError):
-        safe_fetch.safe_get("http://ok.test/")
+def test_model_on_examples():
+    scams = ["https://paypal-account-verify.example/signin", "https://emiratespost-delivery.top/track"]
+    normal = ["https://www.paypal.com/signin", "https://en.wikipedia.org/wiki/Phishing", "http://example.com",
+              "https://www.mohre.gov.ae/en/home.aspx", "https://www.amazon.ae/dp/B0CHX1W1XY?ref=pd_1"]
+    assert (linklock.model.scores(scams) >= 0.5).all()
+    assert (linklock.model.scores(normal) < 0.5).all()
+
+
+@pytest.mark.parametrize("link,known", [
+    ("https://www.paypal.com/x", True), ("https://docs.google.com/x", False),
+    ("https://paypal.com.evil.net", False), ("https://fake-gov.ae", False), ("https://mohre.gov.ae", True),
+])
+def test_well_known_sites(link, known):
+    assert is_well_known(link) is known
